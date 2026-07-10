@@ -1,0 +1,1533 @@
+===== PAGE 1 =====
+PROMPT MAESTRO DEFINITIVO 
+Sistema de Guas de Despacho  Hospital San Jos de Chincha 
+Stack: Electron 30+  React 18  SQLite  PDFKit  ExcelJS 
+Versin 2.0  Mayo 2026 
+ 
+NDICE 
+1. Visin general y contexto 
+2. Stack tecnolgico completo y justificado 
+3. Estructura de carpetas completa 
+4. Base de datos  esquema SQL completo 
+5. Arquitectura IPC (Main  Renderer) 
+6. Mdulos del sistema  detalle completo 
+7. Generacin de PDF de guas (impresin Epson/HP) 
+8. Exportacin Excel y PDF de reportes 
+9. Sistema de autenticacin y sesiones 
+10. Auto-update y distribucin 
+11. Seguridad en produccin 
+12. Scripts de instalacin y configuracin inicial 
+13. Variables de entorno y configuracin 
+14. Flujos completos de usuario 
+ 
+1. VISIN GENERAL Y CONTEXTO 
+Nombre: Sistema de Guas de Despacho  Hospital San Jos de Chincha 
+Tipo: Aplicacin de escritorio (Desktop App) para Windows 
+Base de datos: db_guias_hospital (SQLite local) 
+Impresin: Impresoras estndar Epson / HP (driver Windows nativo) 
+Usuarios: Personal del rea de farmacia/almacn del hospital 
+Propsito: Registrar, gestionar, imprimir y entregar guas de despacho de 
+medicamentos e insumos desde el Hospital San Jos hacia los establecimientos 
+de salud de la red de Chincha (centros de salud y puestos de salud). 
+
+===== PAGE 2 =====
+Roles del sistema: 
+ ADMIN  Acceso total: guas, orgenes, destinos, usuarios, reportes, 
+configuracin 
+ ASISTENTE  Acceso limitado: crear guas, ver listado, imprimir, confirmar 
+entrega 
+ 
+2. STACK TECNOLGICO COMPLETO 
+2.1 Core 
+Capa Tecnologa Versin Propsito 
+Desktop 
+wrapper Electron 30.x Empaqueta la app como .exe para 
+Windows 
+Frontend UI React 18.x Interfaz de usuario completa 
+Build tool Vite 5.x Bundling rpido del renderer 
+Lenguaje JavaScript / 
+JSX ES2022+ Todo el proyecto (TypeScript opcional 
+luego) 
+2.2 Backend (Main Process) 
+Librera Versin Propsito 
+better-sqlite3 9.x Driver SQLite sncrono, altsimo rendimiento 
+knex 3.x Query builder + migraciones versionadas 
+bcryptjs 2.x Hash de contraseas (salt rounds: 12) 
+PDFKit 0.15.x Generacin de PDFs de guas para impresin 
+ExcelJS 4.x Generacin de reportes .xlsx con estilos 
+electron-updater 6.x Auto-actualizaciones desde GitHub Releases 
+electron-store 9.x Persistencia de configuracin/sesin local 
+dayjs 1.x Manejo de fechas y formatos 
+2.3 Frontend (Renderer Process) 
+
+===== PAGE 3 =====
+Librera Versin Propsito 
+React Router 6.x Navegacin entre mdulos 
+Zustand 4.x Estado global (sesin, usuario activo) 
+React Hook Form 7.x Formularios con validacin 
+Recharts 2.x Grficos del dashboard de reportes 
+Lucide React 0.x conos consistentes 
+Tailwind CSS 3.x Estilos utilitarios 
+clsx 2.x Clases condicionales 
+2.4 Herramientas de desarrollo y distribucin 
+Herramienta Propsito 
+electron-builder Genera instalador .exe (NSIS) para Windows 
+electron-devtools-installer DevTools de React en desarrollo 
+concurrently Corre Vite + Electron simultneamente en dev 
+wait-on Espera que Vite est listo antes de lanzar Electron 
+ 
+3. ESTRUCTURA DE CARPETAS COMPLETA 
+hospital-guias/ 
+ 
+ package.json                          # Scripts, dependencias, configuracin electron-
+builder 
+ vite.config.js                        # Configuracin Vite para el renderer 
+ tailwind.config.js                    # Tailwind CSS config 
+ postcss.config.js                     # PostCSS para Tailwind 
+ .env                                  # Variables de entorno (NO subir a git) 
+ .env.example                          # Plantilla de variables de entorno 
+ .gitignore 
+
+===== PAGE 4 =====
+ 
+ electron/                             # MAIN PROCESS  todo lo que corre en Node.js 
+    main.js                           # Punto de entrada de Electron 
+    preload.js                        # Bridge seguro contextBridge 
+    
+    database/ 
+       connection.js                 # Inicializacin de SQLite + Knex 
+       migrations/                   # Migraciones versionadas 
+          001_create_usuarios.js 
+          002_create_origenes.js 
+          003_create_establecimientos.js 
+          004_create_guias.js 
+          005_create_items_guia.js 
+          006_create_reportes.js 
+          007_create_auditoria.js 
+       seeds/ 
+          001_seed_usuario_admin.js  # Usuario admin inicial 
+          002_seed_origenes.js       # Orgenes iniciales del hospital 
+          003_seed_destinos.js       # Establecimientos de Chincha 
+       schema.sql                     # Esquema SQL completo (referencia) 
+    
+    ipc/                              # Handlers IPC por mdulo 
+       index.js                      # Registra todos los handlers 
+       auth.ipc.js                   # Login, logout, sesin 
+       guias.ipc.js                  # CRUD guas 
+       items.ipc.js                  # CRUD items de gua 
+       origenes.ipc.js               # CRUD orgenes 
+
+===== PAGE 5 =====
+       destinos.ipc.js               # CRUD destinos/establecimientos 
+       usuarios.ipc.js               # CRUD usuarios 
+       reportes.ipc.js               # Generacin de reportes 
+       auditoria.ipc.js              # Registro de auditora 
+    
+    services/                         # Lgica de negocio 
+       auth.service.js               # Autenticacin, hash, verificacin 
+       guias.service.js              # Lgica de guas (estados, transiciones) 
+       pdf.service.js                # Generacin PDF con PDFKit 
+       excel.service.js              # Generacin Excel con ExcelJS 
+       print.service.js              # Envo a impresora Epson/HP 
+       backup.service.js             # Backup automtico de SQLite 
+       auditoria.service.js          # Registro automtico de auditora 
+    
+    utils/ 
+        constants.js                  # Constantes del sistema (estados, roles) 
+        validators.js                 # Validaciones de negocio 
+        formatters.js                 # Formatos de fecha, moneda, etc. 
+ 
+ src/                                  # RENDERER PROCESS  React 
+    main.jsx                          # Punto de entrada React 
+    App.jsx                           # Router principal + layout 
+    index.css                         # Tailwind base + estilos globales 
+    
+    store/                            # Zustand  estado global 
+       authStore.js                  # Usuario logueado, rol, sesin 
+       appStore.js                   # Estado global de la app (loading, etc.) 
+
+===== PAGE 6 =====
+    
+    hooks/                            # Custom hooks 
+       useAuth.js                    # Acceso al store de auth 
+       useGuias.js                   # Operaciones de guas 
+       useDestinos.js                # Lista de destinos 
+       useOrigenes.js                # Lista de orgenes 
+    
+    pages/                            # Pginas principales (1 por mdulo) 
+       Login.jsx                     # Pantalla de login 
+       Dashboard.jsx                 # Resumen del sistema 
+       NuevaGuia.jsx                 # Formulario nueva gua 
+       Listado.jsx                   # Listado de guas 
+       DetalleGuia.jsx               # Detalle de una gua 
+       Origenes.jsx                  # Gestin de orgenes 
+       Destinos.jsx                  # Gestin de destinos 
+       Usuarios.jsx                  # Administracin de usuarios 
+       Reportes.jsx                  # Dashboard de reportes 
+    
+    components/                       # Componentes reutilizables 
+       layout/ 
+          Sidebar.jsx               # Men lateral con navegacin 
+          Header.jsx                # Cabecera de cada mdulo 
+          ProtectedRoute.jsx        # Proteccin de rutas por rol 
+       
+       ui/                           # Componentes base de UI 
+          Button.jsx                # Botn con variantes (primary, danger, etc.) 
+          Input.jsx                 # Campo de texto 
+
+===== PAGE 7 =====
+          Select.jsx                # Dropdown 
+          Modal.jsx                 # Modal genrico 
+          Badge.jsx                 # Badge de estado 
+          Table.jsx                 # Tabla con seleccin de fila 
+          SearchBar.jsx             # Barra de bsqueda 
+          DatePicker.jsx            # Selector de fecha 
+          Spinner.jsx               # Loading spinner 
+          ConfirmDialog.jsx         # Dilogo de confirmacin 
+       
+       guias/ 
+          FormGuia.jsx              # Formulario principal de gua 
+          TablaItems.jsx            # Tabla dinmica de productos 
+          FilaItem.jsx              # Fila editable de producto 
+          ResumenGuia.jsx           # Resumen de totales 
+       
+       dashboard/ 
+          MetricCard.jsx            # Tarjeta de mtrica con sparkline 
+          UltimasGuias.jsx          # Tabla de ltimas guas 
+       
+       reportes/ 
+           FiltrosReporte.jsx        # Filtros de reportes 
+           RankingEstablecimientos.jsx # Grfico ranking 
+           EvolucionValor.jsx        # Grfico de lnea temporal 
+    
+    utils/ 
+        constants.js                  # Constantes del renderer 
+        formatters.js                 # Formatos para mostrar en UI 
+
+===== PAGE 8 =====
+        validators.js                 # Validaciones de formularios 
+ 
+ assets/                               # Recursos estticos 
+    logo.png                          # Logo Hospital San Jos 
+    logo-circular.png                 # Logo circular para sidebar 
+    hospital-bg.jpg                   # Foto del hospital para login 
+    icon.ico                          # cono de la app Windows 
+    icon.png                          # cono PNG para otros usos 
+ 
+ dist/                                 # Build del renderer (generado por Vite) 
+ dist-electron/                        # Build del main process (generado) 
+ release/                              # Instaladores generados por electron-builder 
+     Hospital-Guias-Setup-1.0.0.exe 
+ 
+4. BASE DE DATOS  ESQUEMA SQL COMPLETO 
+4.1 Script completo schema.sql 
+-- ============================================================ 
+-- BASE DE DATOS: db_guias_hospital 
+-- Motor: SQLite 3 
+-- Creado: Mayo 2026 
+-- Sistema: Guas de Despacho  Hospital San Jos de Chincha 
+-- ============================================================ 
+ 
+PRAGMA foreign_keys = ON; 
+PRAGMA journal_mode = WAL; 
+PRAGMA synchronous = NORMAL; 
+PRAGMA cache_size = 10000; 
+PRAGMA temp_store = MEMORY; 
+
+===== PAGE 9 =====
+ 
+-- ============================================================ 
+-- TABLA: usuarios 
+-- ============================================================ 
+CREATE TABLE IF NOT EXISTS usuarios ( 
+  id              INTEGER PRIMARY KEY AUTOINCREMENT, 
+  username        TEXT    NOT NULL UNIQUE COLLATE NOCASE, 
+  password_hash   TEXT    NOT NULL, 
+  nombre_completo TEXT    NOT NULL, 
+  rol             TEXT    NOT NULL CHECK(rol IN ('ADMIN' , 'ASISTENTE')), 
+  activo          INTEGER NOT NULL DEFAULT 1 CHECK(activo IN (0,1)), 
+  creado_en       TEXT    NOT NULL DEFAULT (datetime('now' , 'localtime')) 
+); 
+ 
+CREATE INDEX IF NOT EXISTS idx_usuarios_username ON usuarios(username); 
+CREATE INDEX IF NOT EXISTS idx_usuarios_activo   ON usuarios(activo); 
+ 
+-- ============================================================ 
+-- TABLA: origenes 
+-- Almacenes u hospitales que despachan los insumos 
+-- ============================================================ 
+CREATE TABLE IF NOT EXISTS origenes ( 
+  id           INTEGER PRIMARY KEY AUTOINCREMENT, 
+  codigo       TEXT    NOT NULL UNIQUE COLLATE NOCASE, 
+  nombre       TEXT    NOT NULL, 
+  tipo         TEXT    NOT NULL CHECK(tipo IN ('almacen' , 'hospital' , 'otro')), 
+  distrito     TEXT    NOT NULL DEFAULT '' , 
+  responsable  TEXT    DEFAULT NULL, 
+
+===== PAGE 10 =====
+  telefono     TEXT    DEFAULT NULL, 
+  activo       INTEGER NOT NULL DEFAULT 1 CHECK(activo IN (0,1)), 
+  creado_en    TEXT    NOT NULL DEFAULT (datetime('now' , 'localtime')) 
+); 
+ 
+CREATE INDEX IF NOT EXISTS idx_origenes_activo ON origenes(activo); 
+CREATE INDEX IF NOT EXISTS idx_origenes_codigo ON origenes(codigo); 
+ 
+-- ============================================================ 
+-- TABLA: establecimientos 
+-- Destinos: centros y puestos de salud de la red de Chincha 
+-- ============================================================ 
+CREATE TABLE IF NOT EXISTS establecimientos ( 
+  id           INTEGER PRIMARY KEY AUTOINCREMENT, 
+  codigo       TEXT    NOT NULL UNIQUE COLLATE NOCASE, 
+  nombre       TEXT    NOT NULL, 
+  tipo         TEXT    NOT NULL CHECK(tipo IN 
+('centro_salud' , 'puesto_salud' , 'hospital' , 'almacen' , 'otro')), 
+  distrito     TEXT    NOT NULL DEFAULT 'Chincha' , 
+  responsable  TEXT    DEFAULT NULL, 
+  telefono     TEXT    DEFAULT NULL, 
+  activo       INTEGER NOT NULL DEFAULT 1 CHECK(activo IN (0,1)), 
+  creado_en    TEXT    NOT NULL DEFAULT (datetime('now' , 'localtime')), 
+  creado_por   INTEGER DEFAULT NULL REFERENCES usuarios(id) ON DELETE SET 
+NULL 
+); 
+ 
+CREATE INDEX IF NOT EXISTS idx_establecimientos_activo ON 
+establecimientos(activo); 
+
+===== PAGE 11 =====
+CREATE INDEX IF NOT EXISTS idx_establecimientos_tipo   ON 
+establecimientos(tipo); 
+CREATE INDEX IF NOT EXISTS idx_establecimientos_codigo ON 
+establecimientos(codigo); 
+ 
+-- ============================================================ 
+-- TABLA: guias 
+-- Tabla central  cada registro es una gua de despacho 
+-- ============================================================ 
+CREATE TABLE IF NOT EXISTS guias ( 
+  id               INTEGER PRIMARY KEY AUTOINCREMENT, 
+  nro_guia         TEXT    DEFAULT NULL, 
+  origen_id        INTEGER NOT NULL REFERENCES origenes(id) ON DELETE 
+RESTRICT, 
+  destino_id       INTEGER NOT NULL REFERENCES establecimientos(id) ON DELETE 
+RESTRICT, 
+  fecha_emision    TEXT    NOT NULL DEFAULT (date('now' , 'localtime')), 
+  fecha_recojo     TEXT    NOT NULL DEFAULT (date('now' , 'localtime')), 
+  recepcionista    TEXT    DEFAULT NULL, 
+  nro_item         INTEGER NOT NULL DEFAULT 0, 
+  valorizado       REAL    NOT NULL DEFAULT 0.00, 
+  nro_bultos       INTEGER NOT NULL DEFAULT 1, 
+  total_bultos     INTEGER NOT NULL DEFAULT 1, 
+  peso_referencia  REAL    NOT NULL DEFAULT 0.00, 
+  estado           TEXT    NOT NULL DEFAULT 'Registrada' 
+                           CHECK(estado IN ('Registrada' , 'Impresa' , 'Entregada' , 'Anulada')), 
+  motivo_anulacion TEXT    DEFAULT NULL, 
+  usuario_id       INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE 
+RESTRICT, 
+  impreso_en       TEXT    DEFAULT NULL, 
+
+===== PAGE 12 =====
+  impreso_por_id   INTEGER DEFAULT NULL REFERENCES usuarios(id) ON DELETE 
+SET NULL, 
+  entregado_en     TEXT    DEFAULT NULL, 
+  entregado_por_id INTEGER DEFAULT NULL REFERENCES usuarios(id) ON DELETE 
+SET NULL, 
+  creado_en        TEXT    NOT NULL DEFAULT (datetime('now' , 'localtime')), 
+  actualizado_en   TEXT    NOT NULL DEFAULT (datetime('now' , 'localtime')) 
+); 
+ 
+CREATE INDEX IF NOT EXISTS idx_guias_estado       ON guias(estado); 
+CREATE INDEX IF NOT EXISTS idx_guias_destino_id   ON guias(destino_id); 
+CREATE INDEX IF NOT EXISTS idx_guias_origen_id    ON guias(origen_id); 
+CREATE INDEX IF NOT EXISTS idx_guias_fecha        ON guias(fecha_emision); 
+CREATE INDEX IF NOT EXISTS idx_guias_usuario_id   ON guias(usuario_id); 
+CREATE INDEX IF NOT EXISTS idx_guias_nro_guia     ON guias(nro_guia); 
+ 
+-- Trigger: actualiza 'actualizado_en' automticamente en cada UPDATE 
+CREATE TRIGGER IF NOT EXISTS trg_guias_updated 
+  AFTER UPDATE ON guias 
+  FOR EACH ROW 
+BEGIN 
+  UPDATE guias SET actualizado_en = datetime('now' , 'localtime') WHERE id = 
+NEW.id; 
+END; 
+ 
+-- ============================================================ 
+-- TABLA: items_guia 
+-- Productos/insumos incluidos en cada gua 
+-- ============================================================ 
+
+===== PAGE 13 =====
+CREATE TABLE IF NOT EXISTS items_guia ( 
+  id                INTEGER PRIMARY KEY AUTOINCREMENT, 
+  guia_id           INTEGER NOT NULL REFERENCES guias(id) ON DELETE CASCADE, 
+  descripcion       TEXT    NOT NULL, 
+  codigo_producto   TEXT    DEFAULT NULL, 
+  cantidad_cajas    INTEGER NOT NULL DEFAULT 0, 
+  unidades_por_caja INTEGER NOT NULL DEFAULT 1, 
+  cantidad          REAL    NOT NULL DEFAULT 0, 
+  unidad            TEXT    NOT NULL DEFAULT 'UND' , 
+  precio_unitario   REAL    NOT NULL DEFAULT 0.0000, 
+  subtotal          REAL    GENERATED ALWAYS AS 
+                    (ROUND(cantidad * precio_unitario, 2)) VIRTUAL, 
+  orden             INTEGER NOT NULL DEFAULT 1 
+); 
+ 
+CREATE INDEX IF NOT EXISTS idx_items_guia_id ON items_guia(guia_id); 
+ 
+-- ============================================================ 
+-- TABLA: reportes 
+-- Registro de reportes generados (Excel/PDF) 
+-- ============================================================ 
+CREATE TABLE IF NOT EXISTS reportes ( 
+  id           INTEGER PRIMARY KEY AUTOINCREMENT, 
+  usuario_id   INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT, 
+  fecha_desde  TEXT    DEFAULT NULL, 
+  fecha_hasta  TEXT    DEFAULT NULL, 
+  total_guias  INTEGER NOT NULL DEFAULT 0, 
+  total_bultos INTEGER NOT NULL DEFAULT 0, 
+
+===== PAGE 14 =====
+  valor_total  REAL    NOT NULL DEFAULT 0.00, 
+  formato      TEXT    NOT NULL CHECK(formato IN ('excel' , 'pdf')), 
+  archivo_path TEXT    DEFAULT NULL, 
+  filtros      TEXT    DEFAULT NULL,  -- JSON serializado 
+  estado       TEXT    NOT NULL DEFAULT 'generando' 
+                       CHECK(estado IN ('generando' , 'completado' , 'error')), 
+  creado_en    TEXT    NOT NULL DEFAULT (datetime('now' , 'localtime')) 
+); 
+ 
+-- ============================================================ 
+-- TABLA: auditoria 
+-- Log de todas las operaciones crticas del sistema 
+-- ============================================================ 
+CREATE TABLE IF NOT EXISTS auditoria ( 
+  id          INTEGER PRIMARY KEY AUTOINCREMENT, 
+  usuario_id  INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT, 
+  accion      TEXT    NOT NULL,  -- CREATE, UPDATE, DELETE, LOGIN, LOGOUT, 
+PRINT, DELIVER, CANCEL 
+  tabla       TEXT    NOT NULL, 
+  registro_id INTEGER DEFAULT NULL, 
+  detalle     TEXT    DEFAULT NULL,  -- JSON con datos antes/despus 
+  ip_maquina  TEXT    DEFAULT NULL,  -- hostname de la mquina 
+  fecha       TEXT    NOT NULL DEFAULT (datetime('now' , 'localtime')) 
+); 
+ 
+CREATE INDEX IF NOT EXISTS idx_auditoria_usuario  ON auditoria(usuario_id); 
+CREATE INDEX IF NOT EXISTS idx_auditoria_tabla    ON auditoria(tabla); 
+CREATE INDEX IF NOT EXISTS idx_auditoria_fecha    ON auditoria(fecha); 
+
+===== PAGE 15 =====
+ 
+-- ============================================================ 
+-- VISTAS tiles para consultas frecuentes 
+-- ============================================================ 
+ 
+-- Vista: guias con nombres de origen y destino 
+CREATE VIEW IF NOT EXISTS v_guias AS 
+SELECT 
+  g.id, 
+  g.nro_guia, 
+  g.fecha_emision, 
+  g.fecha_recojo, 
+  g.recepcionista, 
+  g.nro_item, 
+  g.valorizado, 
+  g.nro_bultos, 
+  g.total_bultos, 
+  g.peso_referencia, 
+  g.estado, 
+  g.motivo_anulacion, 
+  g.impreso_en, 
+  g.entregado_en, 
+  g.creado_en, 
+  g.actualizado_en, 
+  o.id        AS origen_id, 
+  o.codigo    AS origen_codigo, 
+  o.nombre    AS origen_nombre, 
+  o.tipo      AS origen_tipo, 
+
+===== PAGE 16 =====
+  o.distrito  AS origen_distrito, 
+  e.id        AS destino_id, 
+  e.codigo    AS destino_codigo, 
+  e.nombre    AS destino_nombre, 
+  e.tipo      AS destino_tipo, 
+  e.distrito  AS destino_distrito, 
+  u.id        AS usuario_id, 
+  u.nombre_completo AS usuario_nombre, 
+  u.username  AS usuario_username, 
+  ui.nombre_completo AS impreso_por_nombre, 
+  ue.nombre_completo AS entregado_por_nombre 
+FROM guias g 
+JOIN origenes o        ON g.origen_id        = o.id 
+JOIN establecimientos e ON g.destino_id      = e.id 
+JOIN usuarios u        ON g.usuario_id        = u.id 
+LEFT JOIN usuarios ui  ON g.impreso_por_id   = ui.id 
+LEFT JOIN usuarios ue  ON g.entregado_por_id = ue.id; 
+ 
+-- Vista: items con subtotal calculado 
+CREATE VIEW IF NOT EXISTS v_items_guia AS 
+SELECT 
+  i. * , 
+  g.nro_guia, 
+  g.estado AS guia_estado 
+FROM items_guia i 
+JOIN guias g ON i.guia_id = g.id; 
+ 
+-- Vista: resumen de guas por destino 
+
+===== PAGE 17 =====
+CREATE VIEW IF NOT EXISTS v_resumen_por_destino AS 
+SELECT 
+  e.id          AS destino_id, 
+  e.nombre      AS destino_nombre, 
+  e.tipo        AS destino_tipo, 
+  e.distrito, 
+  COUNT(g.id)   AS total_guias, 
+  SUM(CASE WHEN g.estado = 'Entregada' THEN 1 ELSE 0 END) AS 
+guias_entregadas, 
+  SUM(CASE WHEN g.estado = 'Anulada'   THEN 1 ELSE 0 END) AS guias_anuladas, 
+  SUM(g.total_bultos) AS total_bultos, 
+  SUM(g.valorizado)   AS valor_total 
+FROM establecimientos e 
+LEFT JOIN guias g ON e.id = g.destino_id 
+GROUP BY e.id, e.nombre, e.tipo, e.distrito; 
+ 
+5. ARQUITECTURA IPC  MAIN  RENDERER 
+5.1 Principios de seguridad IPC 
+Renderer (React)          Preload (contextBridge)        Main Process (Node.js) 
+                   
+window.api.guias          ipcRenderer.invoke()       ipcMain.handle() 
+  .crear(data)        'guias:crear'               service.crear(data) 
+                                                          auditoria.log() 
+                      return { ok, data }         { ok, data, error } 
+Reglas estrictas: 
+ nodeIntegration: false  el renderer nunca accede a Node directamente 
+ contextIsolation: true  separacin total entre contextos 
+ sandbox: false  necesario para preload con contextBridge 
+
+===== PAGE 18 =====
+ Solo se exponen las funciones necesarias via 
+contextBridge.exposeInMainWorld 
+ Toda validacin de datos se hace en el Main Process, nunca confiar en el 
+renderer 
+ Toda escritura en DB pasa por un servicio, nunca SQL directo desde IPC 
+handler 
+5.2 Canales IPC definidos 
+AUTH 
+  auth:login          { username, password }       { ok, user, token } 
+  auth:logout         {}                           { ok } 
+  auth:check-session  {}                           { ok, user } 
+ 
+GUIAS 
+  guias:listar        { filtros? }                 { ok, data[] } 
+  guias:obtener       { id }                       { ok, data } 
+  guias:crear         { ...campos }                { ok, data } 
+  guias:actualizar    { id, ...campos }            { ok, data } 
+  guias:imprimir      { id }                       { ok } 
+  guias:entregar      { id }                       { ok } 
+  guias:anular        { id, motivo? }              { ok } 
+  guias:items         { guia_id }                  { ok, data[] } 
+ 
+ORIGENES 
+  origenes:listar     { incluirInactivos? }        { ok, data[] } 
+  origenes:obtener    { id }                       { ok, data } 
+  origenes:actualizar { id, ...campos }            { ok } 
+  origenes:toggle     { id }                       { ok } 
+ 
+DESTINOS 
+
+===== PAGE 19 =====
+  destinos:listar     { incluirInactivos? }        { ok, data[] } 
+  destinos:obtener    { id }                       { ok, data } 
+  destinos:crear      { ...campos }                { ok, data } 
+  destinos:actualizar { id, ...campos }            { ok } 
+  destinos:toggle     { id }                       { ok } 
+ 
+USUARIOS 
+  usuarios:listar     {}                           { ok, data[] } 
+  usuarios:obtener    { id }                       { ok, data } 
+  usuarios:crear      { ...campos }                { ok, data } 
+  usuarios:actualizar { id, ...campos }            { ok } 
+  usuarios:toggle     { id }                       { ok } 
+ 
+REPORTES 
+  reportes:dashboard  { filtros }                  { ok, metricas, ranking, evolucion } 
+  reportes:exportar-excel { filtros }              { ok, path } 
+  reportes:exportar-pdf   { filtros }              { ok, path } 
+ 
+APP 
+  app:version         {}                           { version } 
+  app:backup-db       {}                           { ok, path } 
+  app:open-file       { path }                     abre con app nativa 
+ 
+6. MDULOS DEL SISTEMA  DETALLE COMPLETO 
+6.1 LOGIN 
+Archivo: src/pages/Login.jsx 
+Layout: Dos paneles 40/60 
+Panel izquierdo (40%): 
+
+===== PAGE 20 =====
+ Fondo: imagen del Hospital San Jos con overlay oscuro navy 
+rgba(10,25,47,0.82) 
+ Logo + "Hospital San Jose / Sistema de Guias" (top-left) 
+ Slogan: "Comprometidos con tu salud, trabajamos por un mejor maana" 
+ Descripcin institucional 
+ Badges: "30+ Establecimientos" y "24/7 Acceso al sistema" 
+Panel derecho (60%): 
+ Fondo: #0D1B2A (navy) 
+ Logo circular centrado 
+ Ttulo: "Bienvenido de nuevo" 
+ Form con React Hook Form + validacin:  
+o Campo USUARIO O CORREO  required, minLength 3 
+o Campo CONTRASEA  required, minLength 4, toggle 
+mostrar/ocultar 
+o Checkbox "Recordar sesin"  persiste en electron-store 
+o Link " Olvidaste tu contrasea?"  muestra modal de contacto 
+admin 
+o Botn "Ingresar al sistema"  azul #2563EB, full width, loading state 
+ Toast de error si credenciales incorrectas 
+Flujo de autenticacin: 
+1. Submit form 
+2. window.api.auth.login({ username, password }) 
+3. Main: buscar usuario por username (COLLATE NOCASE) 
+4. Main: bcrypt.compare(password, hash) 
+5. Si ok: guardar sesin en electron-store { id, username, nombre_completo, rol } 
+6. Si "recordar": guardar tambin el username para pre-llenar prxima vez 
+7. Registrar en auditoria: accion=LOGIN 
+8. Renderer: setUser(user) en Zustand  navegar a /dashboard 
+9. Si falla: mostrar mensaje "Usuario o contrasea incorrectos" 
+
+===== PAGE 21 =====
+10. Bloqueo temporal despus de 5 intentos fallidos (30 segundos) 
+ 
+6.2 DASHBOARD 
+Archivo: src/pages/Dashboard.jsx 
+Mtricas (3 tarjetas superiores): 
+Tarjeta Query SQL Color cono 
+Guas Totales SELECT COUNT(*) FROM guias Gris/Azul 
+Guas Impresas ... WHERE estado='Impresa' Naranja 
+Guas Entregadas ... WHERE estado='Entregada' Verde 
+Cada tarjeta incluye sparkline (ltimos 7 das) con Recharts <LineChart>. 
+Tabla ltimas Guas (ltimas 10): 
+SELECT * FROM v_guias 
+ORDER BY creado_en DESC 
+LIMIT 10 
+Columnas: Gua / Fecha | Establecimiento | Estado | Acciones () 
+Badges de estado: 
+ Registrada  bg gris claro, texto gris 
+ Impresa  bg naranja claro, texto naranja 
+ Entregada  bg verde claro, texto verde 
+ Anulada  bg rojo claro, texto rojo 
+ 
+6.3 NUEVA GUA 
+Archivo: src/pages/NuevaGuia.jsx 
+Seccin 1  Encabezado: 
+ Nro Registro: AUTO (prximo ID de la tabla guias, solo lectura) 
+ Nmero de Gua: text input libre, opcional al crear 
+ Fecha de Emisin: date picker, default hoy 
+
+===== PAGE 22 =====
+Seccin 2  Rutas de Despacho: 
+ Punto de Origen: dropdown con SELECT id, nombre FROM origenes WHERE 
+activo=1 ORDER BY nombre 
+ Punto de Destino: dropdown con SELECT id, nombre FROM 
+establecimientos WHERE activo=1 ORDER BY nombre 
+Seccin 3  Detalles de Envo: 
+ Recepcionista: text input 
+ Total Bultos: number, default 1, min 1 
+ Valorizado (S/): decimal, calculado automticamente, editable 
+ Fecha Recojo: date picker, default hoy 
+ Nro Bultos: number, default 1 
+ Peso Ref. (kg): decimal, default 0 
+Seccin 4  Detalle de Productos / Insumos: 
+Tabla dinmica (TablaItems.jsx). Botn + Agregar Item aade fila vaca. 
+Columna Tipo Descripcin 
+# auto Nmero de orden 
+Descripcin text input Nombre del producto (required) 
+Cdigo text input Cdigo interno (opcional) 
+Cant. Cajas number Cajas despachadas 
+Unid./Caja number Unidades por caja 
+Cantidad number Calculado: Cajas  Unid./Caja (editable manual) 
+Unidad select UND, FRASCO, AMPOLLA, TABLETA, CAJA, BOLSA, LITRO 
+Precio Unit. decimal Precio unitario S/ 
+Subtotal auto Cantidad  Precio Unit. (solo lectura) 
+ button Eliminar fila 
+Total valorizado = SUM(subtotales)  se actualiza en tiempo real. nro_item = 
+cantidad de filas en la tabla. 
+Validaciones: 
+
+===== PAGE 23 =====
+ Destino: obligatorio 
+ Origen: obligatorio 
+ Fecha recojo  fecha emisin 
+ Si hay tems, descripcin es obligatoria en cada uno 
+ Nmero de gua: si se ingresa, no puede repetirse 
+Botones: 
+ Guardar Gua (azul)  INSERT en guias + INSERT en items_guia, 
+estado=Registrada 
+ Limpiar (gris)  reset del formulario 
+ Cancelar  navegar a /listado 
+Post-guardado: Navegar automticamente a /listado con la gua nueva 
+seleccionada y un toast de xito. 
+ 
+6.4 LISTADO DE GUAS 
+Archivo: src/pages/Listado.jsx 
+Query base: 
+SELECT * FROM v_guias 
+WHERE ( 
+  nro_guia LIKE '%' || :search || '%' OR 
+  recepcionista LIKE '%' || :search || '%' OR 
+  destino_nombre LIKE '%' || :search || '%' OR 
+  origen_nombre LIKE '%' || :search || '%' 
+) 
+ORDER BY creado_en DESC 
+Bsqueda: debounce 300ms, busca en nro_guia, recepcionista, destino, origen. 
+Columnas tabla: 
+Col Campo Ancho 
+Item ndice 60px 
+
+===== PAGE 24 =====
+Col Campo Ancho 
+N Gua nro_guia 120px 
+Fecha fecha_emision 110px 
+Destino destino_nombre flex 
+Bultos nro_bultos/total_bultos (ej: "2/15") 90px 
+Estado estado (badge) 110px 
+Seleccin: clic en fila = highlight azul, activa los botones. 
+Barra de acciones (parte inferior): 
+Botn Color Habilitado cuando Accin 
+ Detalle Azul 
+outline Fila seleccionada Abre modal DetalleGuia 
+ 
+Imprimir Azul estado  Anulada Genera PDF  imprime  
+estadoImpresa 
+ 
+Entregar Verde estado = Impresa Modal confirmacin  
+estadoEntregada 
+ Editar Amarillo estado = Registrada Navega a NuevaGuia con datos 
+cargados 
+ Anular Rojo estado  Entregada y  
+Anulada 
+Modal con motivo  
+estadoAnulada 
+Modal Detalle: muestra todos los campos de la gua + tabla de tems con 
+subtotales + total. 
+Flujo Imprimir: 
+1. Usuario selecciona gua y clic Imprimir 
+2. window.api.guias.imprimir({ id }) 
+3. Main: pdf.service.generarGuia(guia, items)   genera Buffer PDF 
+4. Main: guarda PDF temporal en carpeta temp 
+5. Main: shell.openPath(pdfPath)  abre con visor PDF nativo de Windows (Adobe, 
+Edge, etc.) 
+
+===== PAGE 25 =====
+6. Main: el usuario usa el dilogo de impresin de Windows para imprimir en 
+Epson/HP 
+7. Main: actualiza guia: estado='Impresa' , impreso_en=NOW(), 
+impreso_por_id=usuario_actual 
+8. Main: registra en auditoria: accion=PRINT 
+9. Renderer: refresca listado, muestra toast "Gua lista para imprimir" 
+ 
+6.5 GESTIN DE ORGENES 
+Archivo: src/pages/Origenes.jsx 
+Acceso: Solo ADMIN 
+Tabla: Columnas: Codigo | Nombre | Tipo | Distrito | Responsable | Telfono | 
+Estado 
+Botones: Ver / Editar | Activar / Desactivar 
+Modal edicin: todos los campos del origen. No hay creacin desde UI (los 
+orgenes se insertan va seed o directamente). 
+Nota: Si se requiere, agregar botn + Nuevo Origen con el mismo modal. 
+ 
+6.6 GESTIN DE DESTINOS 
+Archivo: src/pages/Destinos.jsx 
+Acceso: Solo ADMIN 
+Tabla: Columnas: Codigo | Nombre | Tipo | Distrito | Responsable | Telfono | 
+Estado 
+Botones: Ver / Editar | Activar / Desactivar | + Nuevo Establecimiento 
+Modal Nuevo/Editar: 
+Campos: 
+- Cdigo:       text, required, nico 
+- Nombre:       text, required 
+- Tipo:         select [centro_salud, puesto_salud, hospital, almacen, otro] 
+- Distrito:     text, required, default "Chincha" 
+- Responsable:  text, opcional 
+
+===== PAGE 26 =====
+- Telfono:     text, opcional 
+- Activo:       checkbox, default true 
+ 
+6.7 ADMINISTRACIN DE USUARIOS 
+Archivo: src/pages/Usuarios.jsx 
+Acceso: Solo ADMIN 
+Tabla: Columnas: Usuario | Nombre completo | Rol | Estado 
+Modal Nuevo Usuario: 
+Campos: 
+- Username:           text, required, nico, minLength 4 
+- Nombre completo:    text, required 
+- Contrasea:         password, required en creacin, minLength 6 
+- Confirmar contrasea: password, must match 
+- Rol:                radio [ADMIN, ASISTENTE] 
+- Activo:             checkbox, default true 
+Modal Editar Usuario: 
+ Igual que Nuevo pero contrasea opcional (si se deja vaca, no se cambia) 
+ No se puede editar el usuario actualmente logueado 
+ No se puede desactivar al nico ADMIN activo (validacin en servicio) 
+Botones: Editar Usuario | Activar / Desactivar | + Nuevo Usuario 
+ 
+6.8 DASHBOARD DE REPORTES 
+Archivo: src/pages/Reportes.jsx 
+Acceso: Solo ADMIN 
+Filtros (fila superior): 
+ Mes: select [Todos, Enero  Diciembre] 
+ Ao: select dinmico desde aos en DB 
+ Destino / Establecimiento: select dinmico desde establecimientos 
+ Estado: select [Todos, Registrada, Impresa, Entregada, Anulada] 
+
+===== PAGE 27 =====
+ Actualizar: botn que recalcula 
+ Exportar Excel: verde, genera y abre .xlsx 
+ Exportar PDF: rojo, genera y abre .pdf 
+Query de mtricas: 
+SELECT 
+  COUNT(*)                                    AS total_guias, 
+  SUM(valorizado)                             AS valor_total, 
+  SUM(total_bultos)                           AS total_bultos, 
+  (SELECT COUNT(*) FROM establecimientos 
+   WHERE activo=1)                            AS establecimientos_activos 
+FROM guias 
+WHERE 1=1 
+  AND (:mes   IS NULL OR strftime('%m' , fecha_emision) = :mes) 
+  AND (:anio  IS NULL OR strftime('%Y' , fecha_emision) = :anio) 
+  AND (:destino_id IS NULL OR destino_id = :destino_id) 
+  AND (:estado IS NULL OR estado = :estado) 
+  AND estado != 'Anulada' 
+Query ranking establecimientos: 
+SELECT 
+  e.nombre, 
+  COUNT(g.id) AS total_guias, 
+  SUM(g.valorizado) AS valor_total 
+FROM establecimientos e 
+LEFT JOIN guias g ON e.id = g.destino_id 
+  AND (:mes IS NULL OR strftime('%m' , g.fecha_emision) = :mes) 
+  AND (:anio IS NULL OR strftime('%Y' , g.fecha_emision) = :anio) 
+  AND g.estado != 'Anulada' 
+WHERE e.activo = 1 
+
+===== PAGE 28 =====
+GROUP BY e.id, e.nombre 
+ORDER BY total_guias DESC, valor_total DESC 
+Query evolucin temporal: 
+SELECT 
+  strftime('%Y-%m' , fecha_emision) AS periodo, 
+  COUNT(*)                         AS total_guias, 
+  SUM(valorizado)                  AS valor_total, 
+  SUM(total_bultos)                AS total_bultos 
+FROM guias 
+WHERE estado != 'Anulada' 
+  AND (:destino_id IS NULL OR destino_id = :destino_id) 
+GROUP BY periodo 
+ORDER BY periodo ASC 
+ 
+7. GENERACIN DE PDF DE GUAS (PDFKit) 
+7.1 Layout del PDF de gua 
+Tamao: A4 (595  842 pt) 
+Mrgenes: 40pt todos los lados 
+Estructura del documento: 
+ 
+  [LOGO]   HOSPITAL SAN JOS DE CHINCHA                  
+           Red de Salud Chincha  DIRESA ICA             
+                                          GUA DE DESPACHO 
+                                          N : [nro_guia] 
+ 
+  Fecha emisin: DD/MM/YYYY    Fecha recojo: DD/MM/YYYY   
+  Origen: [nombre origen]                                 
+  Destino: [nombre destino]     Distrito: [distrito]      
+
+===== PAGE 29 =====
+  Recepcionista: [nombre]                                 
+ 
+  DETALLE DE PRODUCTOS / INSUMOS                          
+    
+   #  Descripcin      Cod  Cant  Und   P .Unit     
+                                        Subtotal   
+    
+   1  Amoxicilina 500mgA001  120  CAPS   S/ 0.50   
+                                         S/ 60.00  
+    
+ 
+  Total tems: X    Total bultos: X/X    VALORIZADO: S/ X 
+ 
+                                                          
+  ________________________   ___________________________  
+  DESPACHADO POR               RECIBIDO POR              
+  Nombre:                      Nombre:                   
+  DNI:                         DNI:                      
+  Fecha:                       Fecha:                    
+                                                          
+  Firma:                       Firma:                    
+ 
+7.2 Cdigo del servicio PDF 
+Archivo: electron/services/pdf.service.js 
+const PDFDocument = require('pdfkit'); 
+const path = require('path'); 
+const fs = require('fs'); 
+const { app } = require('electron'); 
+
+===== PAGE 30 =====
+ 
+async function generarGuia(guia, items) { 
+  return new Promise((resolve, reject) => { 
+    const doc = new PDFDocument({ 
+      size: 'A4' , 
+      margins: { top: 40, bottom: 40, left: 40, right: 40 } 
+    }); 
+ 
+    const tempDir = path.join(app.getPath('temp'), 'hospital-guias'); 
+    if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true }); 
+ 
+    const filename = `guia-${guia.nro_guia || guia.id}-${Date.now()}.pdf`; 
+    const filepath = path.join(tempDir, filename); 
+    const stream = fs.createWriteStream(filepath); 
+ 
+    doc.pipe(stream); 
+ 
+    // --- ENCABEZADO --- 
+    const logoPath = path.join(__dirname, ' ../../assets/logo.png'); 
+    if (fs.existsSync(logoPath)) { 
+      doc.image(logoPath, 40, 40, { width: 60 }); 
+    } 
+ 
+    doc.fontSize(14).font('Helvetica-Bold') 
+       .text('HOSPITAL SAN JOS DE CHINCHA' , 115, 45); 
+    doc.fontSize(9).font('Helvetica') 
+       .text('Red de Salud Chincha  DIRESA ICA' , 115, 62); 
+ 
+
+===== PAGE 31 =====
+    doc.fontSize(12).font('Helvetica-Bold') 
+       .text('GUA DE DESPACHO' , 400, 45, { align: 'right' }); 
+    doc.fontSize(10).font('Helvetica') 
+       .text(`N: ${guia.nro_guia || '(sin nmero)'}`, 400, 62, { align: 'right' }); 
+ 
+    doc.moveTo(40, 112).lineTo(555, 112).strokeColor('#CCCCCC').stroke(); 
+ 
+    // --- DATOS DE LA GUA --- 
+    doc.y = 120; 
+    const col1 = 40, col2 = 300; 
+ 
+    doc.fontSize(9).font('Helvetica-Bold').text('Fecha emisin:' , col1, doc.y); 
+    doc.font('Helvetica').text(formatDate(guia.fecha_emision), col1 + 80, doc.y - 
+doc.currentLineHeight()); 
+ 
+    doc.fontSize(9).font('Helvetica-Bold').text('Fecha recojo:' , col2, doc.y - 
+doc.currentLineHeight()); 
+    doc.font('Helvetica').text(formatDate(guia.fecha_recojo), col2 + 80, doc.y - 
+doc.currentLineHeight()); 
+ 
+    doc.moveDown(0.5); 
+    doc.fontSize(9).font('Helvetica-Bold').text('Origen:' , col1); 
+    doc.font('Helvetica').text(guia.origen_nombre, col1 + 50, doc.y - 
+doc.currentLineHeight()); 
+ 
+    doc.moveDown(0.5); 
+    doc.fontSize(9).font('Helvetica-Bold').text('Destino:' , col1); 
+    doc.font('Helvetica').text(guia.destino_nombre, col1 + 50, doc.y - 
+doc.currentLineHeight()); 
+    doc.font('Helvetica-Bold').text('Distrito:' , col2, doc.y - doc.currentLineHeight()); 
+
+===== PAGE 32 =====
+    doc.font('Helvetica').text(guia.destino_distrito, col2 + 50, doc.y - 
+doc.currentLineHeight()); 
+ 
+    doc.moveDown(0.5); 
+    doc.fontSize(9).font('Helvetica-Bold').text('Recepcionista:' , col1); 
+    doc.font('Helvetica').text(guia.recepcionista || '
+' , col1 + 80, doc.y - doc.currentLineHeight()); 
+ 
+    doc.moveTo(40, doc.y + 8).lineTo(555, doc.y + 
+8).strokeColor('#CCCCCC').stroke(); 
+    doc.moveDown(1.2); 
+ 
+    // --- TABLA DE TEMS --- 
+    doc.fontSize(10).font('Helvetica-Bold').text('DETALLE DE PRODUCTOS / 
+INSUMOS' , col1); 
+    doc.moveDown(0.5); 
+ 
+    const tableTop = doc.y; 
+    const colWidths = [25, 185, 55, 50, 50, 70, 70]; 
+    const colX = colWidths.reduce((acc, w, i) => { 
+      acc.push(i === 0 ? 40 : acc[i-1] + colWidths[i-1]); 
+      return acc; 
+    }, []); 
+    const headers = ['#' , 'Descripcin' , 'Cdigo' , 'Cant. ' , 'Und. ' , 'P .Unit S/' , 'Subtotal S/']; 
+ 
+    // Fila encabezado tabla 
+    doc.rect(40, tableTop, 515, 18).fillColor('#1E3A5F').fill(); 
+    headers.forEach((h, i) => { 
+      doc.fillColor('#FFFFFF').fontSize(8).font('Helvetica-Bold') 
+
+===== PAGE 33 =====
+         .text(h, colX[i] + 3, tableTop + 5, { width: colWidths[i] - 6, align: i > 2 ? 'right' : 
+'left' }); 
+    }); 
+ 
+    let rowY = tableTop + 18; 
+    items.forEach((item, idx) => { 
+      const isEven = idx % 2 === 0; 
+      doc.rect(40, rowY , 515, 16).fillColor(isEven ? '#F8FAFC' : '#FFFFFF').fill(); 
+      doc.fillColor('#1E293B').fontSize(8).font('Helvetica'); 
+ 
+      const row = [ 
+        String(idx + 1), 
+        item.descripcion, 
+        item.codigo_producto || '' , 
+        String(item.cantidad), 
+        item.unidad, 
+        formatMoney(item.precio_unitario), 
+        formatMoney(item.subtotal) 
+      ]; 
+ 
+      row.forEach((val, i) => { 
+        doc.text(val, colX[i] + 3, rowY + 4, { 
+          width: colWidths[i] - 6, 
+          align: i > 2 ? 'right' : 'left' , 
+          ellipsis: true 
+        }); 
+      }); 
+ 
+
+===== PAGE 34 =====
+      rowY += 16; 
+    }); 
+ 
+    // Borde de la tabla 
+    doc.rect(40, tableTop, 515, rowY - tableTop).strokeColor('#CCCCCC').stroke(); 
+ 
+    doc.moveDown(0.5); 
+    rowY += 8; 
+ 
+    // --- TOTALES --- 
+    doc.moveTo(40, rowY).lineTo(555, rowY).strokeColor('#CCCCCC').stroke(); 
+    rowY += 10; 
+ 
+    doc.fontSize(9).font('Helvetica-Bold').fillColor('#1E293B') 
+       .text(`Total tems: ${items.length}`, 40, rowY); 
+    doc.text(`Total bultos: ${guia.nro_bultos} / ${guia.total_bultos}`, 200, rowY); 
+    doc.text(`VALORIZADO: S/ ${formatMoney(guia.valorizado)}`, 380, rowY , { align: 
+'right' , width: 175 }); 
+ 
+    // --- FIRMAS --- 
+    const firmasY = Math.max(rowY + 80, 680); 
+ 
+    doc.moveTo(40, firmasY - 10).lineTo(555, firmasY - 
+10).strokeColor('#CCCCCC').stroke(); 
+ 
+    const firma1X = 80, firma2X = 350; 
+ 
+    doc.fontSize(9).font('Helvetica-Bold').text('DESPACHADO POR' , firma1X, firmasY , 
+{ align: 'center' , width: 150 }); 
+
+===== PAGE 35 =====
+    doc.font('Helvetica-Bold').text('RECIBIDO POR' , firma2X, firmasY , { align: 'center' , 
+width: 150 }); 
+ 
+    doc.moveDown(0.5); 
+    const lineY = firmasY + 60; 
+    doc.moveTo(firma1X, lineY).lineTo(firma1X + 150, 
+lineY).strokeColor('#333').stroke(); 
+    doc.moveTo(firma2X, lineY).lineTo(firma2X + 150, 
+lineY).strokeColor('#333').stroke(); 
+ 
+    doc.fontSize(8).font('Helvetica') 
+       .text('Nombre:' , firma1X, lineY + 5) 
+       .text('DNI:' , firma1X, lineY + 18) 
+       .text('Fecha:' , firma1X, lineY + 31); 
+ 
+    doc.fontSize(8).font('Helvetica') 
+       .text('Nombre:' , firma2X, lineY + 5) 
+       .text('DNI:' , firma2X, lineY + 18) 
+       .text('Fecha:' , firma2X, lineY + 31); 
+ 
+    // --- PIE DE PGINA --- 
+    doc.fontSize(7).fillColor('#94A3B8') 
+       .text( 
+         `Sistema de Guas  Hospital San Jos de Chincha | Impreso el 
+${formatDateTime(new Date())} | Documento N ${guia.id}`, 
+         40, 800, { align: 'center' , width: 515 } 
+       ); 
+ 
+    doc.end(); 
+
+===== PAGE 36 =====
+ 
+    stream.on('finish' , () => resolve(filepath)); 
+    stream.on('error' , reject); 
+  }); 
+} 
+ 
+function formatDate(d) { 
+  if (!d) return ''; 
+  const [y, m, day] = d.split('-'); 
+  return `${day}/${m}/${y}`; 
+} 
+ 
+function formatDateTime(d) { 
+  return d.toLocaleString('es-PE' , { timeZone: 'America/Lima' }); 
+} 
+ 
+function formatMoney(n) { 
+  return Number(n || 0).toFixed(2); 
+} 
+ 
+module.exports = { generarGuia }; 
+ 
+8. EXPORTACIN EXCEL Y PDF DE REPORTES 
+8.1 Excel con ExcelJS 
+Archivo: electron/services/excel.service.js 
+Estructura del .xlsx: 
+ Hoja 1: "Guas"  tabla completa con todas las guas filtradas 
+
+===== PAGE 37 =====
+o Columnas: N | N Gua | Fecha | Origen | Destino | Recepcionista | 
+Bultos | Valorizado S/ | Estado 
+o Header con fondo azul oscuro #1E3A5F , texto blanco, bold 
+o Filas alternas: blanco / #F8FAFC 
+o Columna Valorizado con formato numrico S/ #,##0.00 
+o Columna Estado con colores condicionales (verde=Entregada, 
+naranja=Impresa, gris=Registrada, rojo=Anulada) 
+o Auto-width por columna 
+o Fila de TOTAL al final (suma de bultos y valorizado) 
+ Hoja 2: "Resumen"  mtricas consolidadas 
+o Total guas, valor total, total bultos, establecimientos activos 
+o Tabla ranking de establecimientos 
+o Filtros aplicados en la parte superior 
+8.2 PDF de reporte 
+Archivo: electron/services/excel.service.js (funcin exportarPDF) 
+Usa PDFKit para generar un documento similar al Excel pero en PDF , con: 
+ Encabezado del hospital 
+ Filtros aplicados 
+ Tabla de guas 
+ Seccin de totales y resumen estadstico 
+ 
+9. SISTEMA DE AUTENTICACIN Y SESIONES 
+9.1 Flujo completo 
+// electron/services/auth.service.js 
+ 
+const bcrypt = require('bcryptjs'); 
+const Store = require('electron-store'); 
+ 
+const store = new Store({ 
+
+===== PAGE 38 =====
+  encryptionKey: process.env.SESSION_ENCRYPT_KEY || 'hsjchincha2026' 
+}); 
+ 
+async function login(username, password) { 
+  const usuario = db.prepare( 
+    'SELECT * FROM usuarios WHERE username = ? COLLATE NOCASE AND activo = 
+1' 
+  ).get(username); 
+ 
+  if (!usuario) throw new Error('INVALID_CREDENTIALS'); 
+ 
+  const valid = await bcrypt.compare(password, usuario.password_hash); 
+  if (!valid) throw new Error('INVALID_CREDENTIALS'); 
+ 
+  // Guardar sesin encriptada 
+  const session = { 
+    id: usuario.id, 
+    username: usuario.username, 
+    nombre_completo: usuario.nombre_completo, 
+    rol: usuario.rol, 
+    login_at: new Date().toISOString() 
+  }; 
+ 
+  store.set('session' , session); 
+  return session; 
+} 
+ 
+async function logout(userId) { 
+
+===== PAGE 39 =====
+  store.delete('session'); 
+  // Registrar en auditora 
+} 
+ 
+function checkSession() { 
+  return store.get('session' , null); 
+} 
+ 
+async function crearUsuario({ username, password, nombre_completo, rol }) { 
+  const hash = await bcrypt.hash(password, 12); 
+  return db.prepare( 
+    'INSERT INTO usuarios (username, password_hash, nombre_completo, rol) 
+VALUES (?,?,?,?)' 
+  ).run(username, hash, nombre_completo, rol); 
+} 
+9.2 Proteccin de rutas en React 
+// src/components/layout/ProtectedRoute.jsx 
+function ProtectedRoute({ children, roles = [] }) { 
+  const { user } = useAuthStore(); 
+ 
+  if (!user) return <Navigate to="/login" replace />; 
+ 
+  if (roles.length > 0 && !roles.includes(user.rol)) { 
+    return <Navigate to="/dashboard" replace />; 
+  } 
+ 
+  return children; 
+} 
+
+===== PAGE 40 =====
+ 
+// En App.jsx  uso: 
+<Route path="/usuarios" element={ 
+  <ProtectedRoute roles={['ADMIN']}> 
+    <Usuarios /> 
+  </ProtectedRoute> 
+} /> 
+ 
+10. AUTO-UPDATE Y DISTRIBUCIN 
+10.1 electron-updater 
+Archivo: electron/main.js 
+const { autoUpdater } = require('electron-updater'); 
+ 
+// Configurar update server (GitHub Releases) 
+autoUpdater.setFeedURL({ 
+  provider: 'github' , 
+  owner: 'hospital-san-jose' , 
+  repo: 'sistema-guias' 
+}); 
+ 
+autoUpdater.checkForUpdatesAndNotify(); 
+ 
+autoUpdater.on('update-available' , (info) => { 
+  mainWindow.webContents.send('update:available' , info.version); 
+}); 
+ 
+autoUpdater.on('update-downloaded' , (info) => { 
+  mainWindow.webContents.send('update:ready' , info.version); 
+
+===== PAGE 41 =====
+  // El usuario puede instalar desde la UI con un botn 
+}); 
+10.2 electron-builder config (package.json) 
+{ 
+  "build": { 
+    "appId": "pe.gob.hospital-san-jose.guias" , 
+    "productName": "Hospital San Jose - Sistema de Guias" , 
+    "copyright": "Hospital San Jos de Chincha" , 
+    "directories": { 
+      "output": "release" 
+    }, 
+    "files": [ 
+      "dist/**/*" , 
+      "dist-electron/**/*" , 
+      "assets/**/*" , 
+      "node_modules/**/*" 
+    ], 
+    "win": { 
+      "target": ["nsis"], 
+      "icon": "assets/icon.ico" , 
+      "requestedExecutionLevel": "asInvoker" 
+    }, 
+    "nsis": { 
+      "oneClick": false, 
+      "allowToChangeInstallationDirectory": true, 
+      "installerIcon": "assets/icon.ico" , 
+      "uninstallerIcon": "assets/icon.ico" , 
+      "installerHeaderIcon": "assets/icon.ico" , 
+
+===== PAGE 42 =====
+      "createDesktopShortcut": true, 
+      "createStartMenuShortcut": true, 
+      "shortcutName": "Sistema de Guias HSJ" , 
+      "include": "build/installer.nsh" 
+    }, 
+    "publish": { 
+      "provider": "github" , 
+      "owner": "hospital-san-jose" , 
+      "repo": "sistema-guias" , 
+      "private": true 
+    } 
+  } 
+} 
+ 
+11. SEGURIDAD EN PRODUCCIN 
+11.1 Configuracin del BrowserWindow 
+const mainWindow = new BrowserWindow({ 
+  width: 1280, 
+  height: 800, 
+  minWidth: 1024, 
+  minHeight: 700, 
+  webPreferences: { 
+    nodeIntegration: false,          // CRTICO: nunca true 
+    contextIsolation: true,          // CRTICO: siempre true 
+    sandbox: false,                  // false necesario para preload con mdulos 
+    preload: path.join(__dirname, 'preload.js'), 
+    webSecurity: true, 
+    allowRunningInsecureContent: false, 
+
+===== PAGE 43 =====
+    experimentalFeatures: false 
+  }, 
+  frame: true, 
+  autoHideMenuBar: true,             // Ocultar barra de men nativa 
+  icon: path.join(__dirname, ' ../assets/icon.ico') 
+}); 
+11.2 preload.js seguro 
+const { contextBridge, ipcRenderer } = require('electron'); 
+ 
+contextBridge.exposeInMainWorld('api' , { 
+  auth: { 
+    login:        (data) => ipcRenderer.invoke('auth:login' , data), 
+    logout:       ()     => ipcRenderer.invoke('auth:logout'), 
+    checkSession: ()     => ipcRenderer.invoke('auth:check-session'), 
+  }, 
+  guias: { 
+    listar:     (f) => ipcRenderer.invoke('guias:listar' , f), 
+    obtener:    (id) => ipcRenderer.invoke('guias:obtener' , id), 
+    crear:      (d) => ipcRenderer.invoke('guias:crear' , d), 
+    actualizar: (d) => ipcRenderer.invoke('guias:actualizar' , d), 
+    imprimir:   (id) => ipcRenderer.invoke('guias:imprimir' , id), 
+    entregar:   (id) => ipcRenderer.invoke('guias:entregar' , id), 
+    anular:     (d) => ipcRenderer.invoke('guias:anular' , d), 
+    items:      (id) => ipcRenderer.invoke('guias:items' , id), 
+  }, 
+  origenes: { 
+    listar:     (f) => ipcRenderer.invoke('origenes:listar' , f), 
+    actualizar: (d) => ipcRenderer.invoke('origenes:actualizar' , d), 
+
+===== PAGE 44 =====
+    toggle:     (id) => ipcRenderer.invoke('origenes:toggle' , id), 
+  }, 
+  destinos: { 
+    listar:     (f) => ipcRenderer.invoke('destinos:listar' , f), 
+    crear:      (d) => ipcRenderer.invoke('destinos:crear' , d), 
+    actualizar: (d) => ipcRenderer.invoke('destinos:actualizar' , d), 
+    toggle:     (id) => ipcRenderer.invoke('destinos:toggle' , id), 
+  }, 
+  usuarios: { 
+    listar:     ()   => ipcRenderer.invoke('usuarios:listar'), 
+    crear:      (d)  => ipcRenderer.invoke('usuarios:crear' , d), 
+    actualizar: (d)  => ipcRenderer.invoke('usuarios:actualizar' , d), 
+    toggle:     (id) => ipcRenderer.invoke('usuarios:toggle' , id), 
+  }, 
+  reportes: { 
+    dashboard:     (f) => ipcRenderer.invoke('reportes:dashboard' , f), 
+    exportarExcel: (f) => ipcRenderer.invoke('reportes:exportar-excel' , f), 
+    exportarPdf:   (f) => ipcRenderer.invoke('reportes:exportar-pdf' , f), 
+  }, 
+  app: { 
+    version:  () => ipcRenderer.invoke('app:version'), 
+    backupDb: () => ipcRenderer.invoke('app:backup-db'), 
+    openFile: (p) => ipcRenderer.invoke('app:open-file' , p), 
+  } 
+}); 
+11.3 Backup automtico 
+// electron/services/backup.service.js 
+const schedule = require('node-cron'); 
+
+===== PAGE 45 =====
+const path = require('path'); 
+const fs = require('fs'); 
+const { app } = require('electron'); 
+ 
+function iniciarBackupAutomatico() { 
+  // Backup diario a las 11 PM 
+  schedule.schedule('0 23 * * *' , () => { 
+    realizarBackup(); 
+  }); 
+} 
+ 
+function realizarBackup() { 
+  const dbPath = path.join(app.getPath('userData'), 'db_guias_hospital.sqlite'); 
+  const backupDir = path.join(app.getPath('documents'), 'GuiasHospital' , 
+'backups'); 
+ 
+  if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir, { recursive: true }); 
+ 
+  const fecha = new Date().toISOString().split('T')[0]; 
+  const backupPath = path.join(backupDir, `db_guias_${fecha}.sqlite`); 
+ 
+  fs.copyFileSync(dbPath, backupPath); 
+ 
+  // Mantener solo los ltimos 30 backups 
+  const archivos = fs.readdirSync(backupDir) 
+    .filter(f => f.endsWith(' .sqlite')) 
+    .sort(); 
+ 
+
+===== PAGE 46 =====
+  if (archivos.length > 30) { 
+    archivos.slice(0, archivos.length - 30).forEach(f => { 
+      fs.unlinkSync(path.join(backupDir, f)); 
+    }); 
+  } 
+ 
+  return backupPath; 
+} 
+ 
+module.exports = { iniciarBackupAutomatico, realizarBackup }; 
+ 
+12. SCRIPTS DE INSTALACIN Y CONFIGURACIN INICIAL 
+12.1 package.json completo 
+{ 
+  "name": "hospital-guias" , 
+  "version": "1.0.0" , 
+  "description": "Sistema de Guas de Despacho  Hospital San Jos de Chincha" , 
+  "main": "dist-electron/main.js" , 
+  "scripts": { 
+    "dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"" , 
+    "build": "vite build && electron-builder" , 
+    "build:win": "vite build && electron-builder --win" , 
+    "preview": "vite preview" , 
+    "migrate": "node electron/database/run-migrations.js" , 
+    "seed": "node electron/database/run-seeds.js" , 
+    "pack": "electron-builder --dir" , 
+    "dist": "electron-builder" 
+  }, 
+
+===== PAGE 47 =====
+  "dependencies": { 
+    "bcryptjs": "^2.4.3" , 
+    "better-sqlite3": "^9.4.3" , 
+    "dayjs": "^1.11.10" , 
+    "electron-store": "^9.0.0" , 
+    "electron-updater": "^6.1.8" , 
+    "exceljs": "^4.4.0" , 
+    "knex": "^3.1.0" , 
+    "node-cron": "^3.0.3" , 
+    "pdfkit": "^0.15.0" 
+  }, 
+  "devDependencies": { 
+    "@vitejs/plugin-react": "^4.2.1" , 
+    "autoprefixer": "^10.4.17" , 
+    "concurrently": "^8.2.2" , 
+    "electron": "^30.0.0" , 
+    "electron-builder": "^24.9.1" , 
+    "lucide-react": "^0.383.0" , 
+    "postcss": "^8.4.35" , 
+    "react": "^18.2.0" , 
+    "react-dom": "^18.2.0" , 
+    "react-hook-form": "^7.51.0" , 
+    "react-router-dom": "^6.22.3" , 
+    "recharts": "^2.12.2" , 
+    "tailwindcss": "^3.4.1" , 
+    "vite": "^5.1.6" , 
+    "wait-on": "^7.2.0" , 
+    "zustand": "^4.5.2" , 
+
+===== PAGE 48 =====
+    "clsx": "^2.1.0" 
+  } 
+} 
+12.2 Seeds iniciales 
+001_seed_usuario_admin.js  crea el usuario admin por defecto: 
+username: admin 
+password: Admin2026! 
+rol: ADMIN 
+nombre_completo: Administrador del Sistema 
+003_seed_destinos.js  precargar todos los establecimientos de la red Chincha: 
+C.S. Alto Larn (03415), C.S. Chincha Baja (03416), C.S. El Carmen (03417), 
+C.S. El Salvador (03435), C.S. Grocio Prado (03418), C.S. Pueblo Nuevo (03419), 
+C.S. San Isidro (03433), C.S. Sunampe (03420), C.S. Tambo de Mora (24769), 
+CSMC Nuevo Horizonte (27199), P .S. Aylloque (03423), P .S. Balconcito (03432), 
+P .S. Bellavista (03440), P .S. Chavn (03425), P .S. Condorillo Alto (03422), 
+P .S. Cruz Blanca (07015), P .S. Hoja Redonda (03428), P .S. Huachinga (03424), 
+P .S. Vista Alegre... (todos los de la red) 
+ 
+13. VARIABLES DE ENTORNO 
+Archivo: .env 
+NODE_ENV=production 
+SESSION_ENCRYPT_KEY=hsjchincha2026_key_segura 
+DB_FILENAME=db_guias_hospital.sqlite 
+BACKUP_ENABLED=true 
+BACKUP_HOUR=23 
+LOG_LEVEL=error 
+APP_VERSION=1.0.0 
+ 
+
+===== PAGE 49 =====
+14. FLUJOS COMPLETOS DE USUARIO 
+Flujo 1  Ciclo de vida completo de una gua 
+ADMIN abre la app 
+   Login con credenciales 
+   Dashboard: ve 12 guas, 6 impresas, 3 entregadas 
+ 
+ADMIN crea gua nueva: 
+   Nueva Guia 
+   Selecciona origen: "ALM. ANEXO ICA 02" 
+   Selecciona destino: "C.S. Alto Larn" 
+   Fecha emisin: 28/05/2026 
+   Recepcionista: "Mara Torres" 
+   Agrega 3 productos con cantidades y precios 
+   Sistema calcula: 45 unidades, S/ 1,200.00 valorizado 
+   Clic "Guardar Gua" 
+   Estado: Registrada  
+   Toast: "Gua guardada correctamente" 
+ 
+ADMIN imprime la gua: 
+   Listado  selecciona la gua 
+   Clic "Imprimir" 
+   Sistema genera PDF con PDFKit (logo, datos, tabla, firma) 
+   Se abre el PDF en el visor de Windows (Adobe Reader / Edge) 
+   Admin usa el dilogo de Windows para imprimir en la Epson/HP 
+   Estado: Impresa  
+   Toast: "Gua marcada como impresa" 
+ 
+ASISTENTE confirma entrega fsica: 
+
+===== PAGE 50 =====
+   Listado  selecciona gua con estado "Impresa" 
+   Clic "Entregar" 
+   Modal: " Confirmar entrega de Gua 022 al C.S. Alto Larn?" 
+   Clic "Confirmar" 
+   Estado: Entregada  
+   Toast: "Entrega confirmada" 
+Flujo 2  Generacin de reporte mensual 
+ADMIN va a Reportes 
+   Filtra: Mes=Mayo, Ao=2026, Destino=Todos, Estado=Todos 
+   Clic "Actualizar" 
+   Ve: 12 guas, S/ 64,015 valorizado, 44 bultos, 30 establecimientos activos 
+   Ve ranking: C.S. El Salvador (2), resto con 1 cada uno 
+   Ve grfico evolucin: pico en Junio 2026 S/ 48,000 
+   Clic "Exportar Excel" 
+   Sistema genera .xlsx con ExcelJS 
+   Archivo guardado en Documentos/GuiasHospital/reportes/ 
+   Se abre automticamente en Excel 
+Flujo 3  Anulacin de gua 
+ADMIN detecta gua con error 
+   Listado  selecciona gua (estado Registrada o Impresa) 
+   Clic "Anular" 
+   Modal: " Anular gua? Ingresa el motivo (opcional):" 
+   Escribe: "Error en destino, se redirigir a C.S. correcto" 
+   Clic "Confirmar anulacin" 
+   Estado: Anulada  
+   Registro en auditora con motivo 
+   Badge rojo aparece en listado 
+ 
+
+===== PAGE 51 =====
+REGLAS DE NEGOCIO  RESUMEN FINAL 
+Regla Descripcin 
+RN-01 Solo ADMIN puede gestionar usuarios, orgenes, destinos y reportes 
+RN-02 Una gua Entregada NO puede anularse ni editarse 
+RN-03 Solo se puede Entregar una gua que est Impresa 
+RN-04 Al Imprimir  estado cambia a Impresa automticamente 
+RN-05 No se eliminan registros  todo se desactiva o anula 
+RN-06 El nmero de gua puede estar vaco al crear, obligatorio al imprimir 
+RN-07 Destinos/orgenes inactivos no aparecen en dropdowns 
+RN-08 Cada operacin crtica queda en tabla auditoria 
+RN-09 No desactivar el nico ADMIN activo del sistema 
+RN-10 Backup automtico diario a las 11 PM, retencin 30 das 
+RN-11 subtotal de cada tem = cantidad  precio_unitario (calculado en DB) 
+RN-12 valorizado de la gua = SUM(subtotales de tems) 
+ 
+Prompt Maestro Definitivo v2.0  Sistema de Guas de Despacho 
+Hospital San Jos de Chincha  Mayo 2026 
+Stack: Electron 30 + React 18 + SQLite + PDFKit + ExcelJS 
+ 
